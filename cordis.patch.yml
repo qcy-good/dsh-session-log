@@ -1,0 +1,3 @@
+- insert:
+    - id: session-log
+      name: dsh-session-log

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session log",
+    "description": "Read or decode DSH session logs for investigation, history, and compaction counts across sessions; exports a decoded JSONL on demand."
+  }
+}

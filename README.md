@@ -1,0 +1,56 @@
+# dsh-session-log
+
+读取/解码 DSH 会话日志：查问题、看会话历史、统计压缩次数。
+
+## 解决什么
+
+DSH 的 `session.v4.jsonl.zstd` 不是一个普通 zstd 文件，而是**多条 JSONL 各自的 zstd 帧拼接**：
+
+- Node 的 `zstdDecompressSync` 只解第一帧；
+- 流式解码器遇到第二帧的 magic 会报 `Unknown frame descriptor`；
+- 直接按文本读又会读到压缩字节。
+
+本插件把逐帧解析、解压、统计和导出封进 Host 工具 `session_log`。注册后 schema 自动进入系统提示，并额外注册一节系统提示词，**新会话的模型在查问题、决定解码会话时会优先使用它**，不需要用户每次教它怎么解码。
+
+## 用法
+
+| 问题 | 工具参数 |
+|---|---|
+| 这个会话压缩了几次？ | `{"action":"summary"}` |
+| 另一个会话呢？ | `{"action":"summary","session":"session-..."}` |
+| 最近有哪些会话？ | `{"action":"list","limit":8}` |
+| 帮我把这个会话日志解压出来查问题 | `{"action":"decode"}` 或 `{"action":"decode","session":"session-..."}` |
+
+`summary` 返回会话头、压缩列表、事件计数和数据来源。
+
+`decode` 把当前/活动会话的内存事件，或归档会话的日志，写成临时 JSONL：
+
+```
+已解码 session-... → C:\Users\...\Temp\dsh-session-session-....jsonl
+7100 行 / 28828436 字节；来源：当前会话（内存）
+可继续用 read/grep 查看该文件。
+```
+
+它**不把整份日志灌进模型上下文**，只返回路径；模型/用户再用 `read`、`grep` 检查。
+
+## 当前会话与跨会话
+
+- `session: "current"`（默认）：summary 读内存 `snapshotEvents`；decode 用内存事件写 JSONL，不碰正在写入的文件；
+- 另一个**活动**会话：通过 `ctx.agents.get(id)` 读内存；
+- 归档/其他会话：定位 `~/.dsh/sessions/<workspace>/session-<id>/session.v4.jsonl.zstd`，逐帧解压；
+- 末尾帧不完整（仍在写入）时返回已有部分并标注，不抛异常；
+- 种子/分支会话（`isSeeded`）的压缩计数含父会话继承历史，报告会标注「继承」。
+
+## 文件
+
+- `index.js`：多帧 zstd 解码、会话定位、summary/list/decode、系统提示词 section；
+- `selftest.mjs`：合成多帧日志、截断末帧、skippable 帧、JSONL 导出；
+- `cordis.patch.yml`：bundle 挂载行（row id `session-log`）；
+- `locale/{zh,en}.json`：插件页标题/简介。
+
+## 限制
+
+- 只读会话，不修改会话；
+- summary 只返回统计；decode 只写临时文件，不把日志内容塞进上下文；
+- 同步解码大日志会占用一次工具调用时间，但不会写会话；
+- 没有读权限或会话不存在时返回明确错误。
