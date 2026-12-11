@@ -1,0 +1,35 @@
+# dsh-session-log · 上架状态
+
+> 发版机制（三件套、市场判定、PR/CI、凭据坑）唯一源在容器 `..\docs\发版与市场.md`；本文件只记本插件状态与待办。
+
+## 一、现状
+
+| 项 | 状态 |
+|---|---|
+| 源码仓库 | `https://github.com/qcy-good/dsh-session-log`（public，`main`，无 LICENSE） |
+| 安装态（本机） | `link:C:/Users/Yang/Desktop/DshPlugin/dsh-session-log` → 市场归为 `linked`，看不到自己的「有新版本」徽标 |
+| 安装串（对外） | `dsh plugin --profile web add github:qcy-good/dsh-session-log` |
+| 仓库 topic | `dsh-plugin`、`deepseek-harness` |
+| 市场条目 | `data/plugins/qcy-good__dsh-session-log.yml`（category `development`），镜像在 `market/` |
+| 收录 PR | **待提**；仓库创建于 2026-12-12，市场 CI 的 1 天 repo-age 规则在 2026-12-13 后满足 |
+| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.0 |
+| npm | 不发布 |
+
+## 二、发一版摘要
+
+改 `package.json` 的 `version` → 推 `main` → 建同名 Release（tag `v<version>`，正文写人话）。脚本、40 位 sha、4 KB 上限、24 小时生效延迟都在 `..\docs\发版与市场.md` 第 2 节；本插件 `-Release` 只打本地 tag，推送需手动。
+
+## 三、本插件相关文件
+
+| 文件 | 作用 |
+|---|---|
+| `market/qcy-good__dsh-session-log.yml` | 上游条目副本（与上游一致，不带注释） |
+| `market/PR-body.md` | 市场 PR 正文草稿 |
+| `PUBLISHING.md` | 本文件 |
+| `icon.svg` / `assets/` | 暂无；市场 tile 用默认，后续可补 GitHub 托管位图 |
+
+## 四、待办
+
+- 2026-12-13 提市场 PR（两条一起，最多 3 条）：`data/plugins/qcy-good__dsh-session-log.yml`；
+- 市场数据上游 CI 每日抓取 + 本地缓存，合并后最长 24 小时可见；
+- 图标/截图可选，补的时候市场 tile 用 `icon:`，必须是 GitHub 托管的 png/jpg/webp，不收 svg。

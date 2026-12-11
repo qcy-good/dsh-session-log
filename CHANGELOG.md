@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.1.0（2026-12-12）
+
+- 首个公开版本：跨会话读取/解码会话日志
+
 ## v0.1.0
 
 - 定名 `dsh-session-log`，工具名 `session_log`；
@@ -9,3 +13,4 @@
 - 多帧 zstd 逐帧解码，处理 checksum、skippable 帧和末尾不完整帧；
 - 插件页中文元数据（`package.json` + `locale/zh.json`）；
 - selftest 8 条。
+
