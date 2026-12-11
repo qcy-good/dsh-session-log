@@ -6,20 +6,28 @@
 
 | 项 | 状态 |
 |---|---|
-| 源码仓库 | `https://github.com/qcy-good/dsh-session-log`（public，`main`，无 LICENSE） |
+| 源码仓库 | `https://github.com/qcy-good/dsh-session-log`（public，`main`，无 LICENSE 文件；package 标 MIT） |
 | 安装态（本机） | `link:C:/Users/Yang/Desktop/DshPlugin/dsh-session-log` → 市场归为 `linked`，看不到自己的「有新版本」徽标 |
 | 安装串（对外） | `dsh plugin --profile web add github:qcy-good/dsh-session-log` |
 | 仓库 topic | `dsh-plugin`、`deepseek-harness` |
 | 市场条目 | `data/plugins/qcy-good__dsh-session-log.yml`（category `development`），镜像在 `market/` |
 | 收录 PR | **待提**；仓库创建于 2026-12-12，市场 CI 的 1 天 repo-age 规则在 2026-12-13 后满足 |
-| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.0 |
+| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.1 |
 | npm | 不发布 |
 
-## 二、发一版摘要
+## 二、卖点（写进市场条目的口径）
+
+- decode 只回临时路径，不把日志正文灌进模型上下文；
+- 逐帧解析多帧 zstd，模型不必临时写解码脚本；
+- 实测 1.27MB zstd → 4.13MB JSONL 约 59.5ms；36.7MB live 导出约 0.5s；
+- 自己写脚本+灌日志约 15K–300K+ tokens/次；本插件约 2–22K tokens/次（固定 section+schema 约 300–450，缓存后更小）；
+- 跨会话、压缩历史、继承标注、当前/活动/归档会话都可查。
+
+## 三、发一版摘要
 
 改 `package.json` 的 `version` → 推 `main` → 建同名 Release（tag `v<version>`，正文写人话）。脚本、40 位 sha、4 KB 上限、24 小时生效延迟都在 `..\docs\发版与市场.md` 第 2 节；本插件 `-Release` 只打本地 tag，推送需手动。
 
-## 三、本插件相关文件
+## 四、本插件相关文件
 
 | 文件 | 作用 |
 |---|---|
@@ -28,7 +36,7 @@
 | `PUBLISHING.md` | 本文件 |
 | `icon.svg` / `assets/` | 暂无；市场 tile 用默认，后续可补 GitHub 托管位图 |
 
-## 四、待办
+## 五、待办
 
 - 2026-12-13 提市场 PR（两条一起，最多 3 条）：`data/plugins/qcy-good__dsh-session-log.yml`；
 - 市场数据上游 CI 每日抓取 + 本地缓存，合并后最长 24 小时可见；

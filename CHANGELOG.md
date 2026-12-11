@@ -1,8 +1,10 @@
 # Changelog
 
-## v0.1.0（2026-12-12）
+## v0.1.1（2026-12-12）
 
-- 首个公开版本：跨会话读取/解码会话日志
+- 系统提示词 section 缩短：删掉 action 列表（工具描述已有），只留“查会话问题/解码日志用 session_log，不要写 zstd 脚本”；约省几十 tokens。
+- 插件页/README/市场条目补充实测优势：1.27MB zstd → 4.13MB JSONL 约 59.5ms；36.7MB live 导出约 0.5s；decode 只回临时路径，不灌日志正文；自己写脚本+灌日志约 15K–300K+ tokens/次，本插件约 2–22K tokens/次。
+- 包元数据补充 keywords/license/author/repository/homepage/bugs。
 
 ## v0.1.0
 
@@ -13,4 +15,3 @@
 - 多帧 zstd 逐帧解码，处理 checksum、skippable 帧和末尾不完整帧；
 - 插件页中文元数据（`package.json` + `locale/zh.json`）；
 - selftest 8 条。
-

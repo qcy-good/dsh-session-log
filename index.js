@@ -515,7 +515,7 @@ export function apply(ctx) {
     () => ctx.systemPrompt.section({
       name: 'session-log',
       order: 60,
-      text: '查会话问题、需要解码会话日志或统计压缩历史时，使用 session_log 工具：action=decode 导出解压后的 JSONL 临时文件；action=summary 查压缩历史；action=list 查最近会话。不要临时写 zstd 解码脚本。',
+      text: '查会话问题、需要解码会话日志或统计压缩历史时，用 session_log；不要临时写 zstd 解码脚本。',
       interpolate: false,
     }),
     'session-log:system-prompt',

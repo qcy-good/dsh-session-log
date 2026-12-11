@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Session log",
-    "description": "Read or decode DSH session logs for investigation, history, and compaction counts across sessions; exports a decoded JSONL on demand."
+    "description": "Read or decode DSH session logs for investigation and compaction counts across sessions; decode returns a temp JSONL path instead of dumping the log into context, so no ad-hoc zstd decoder is needed."
   }
 }

@@ -1,9 +1,29 @@
 {
   "name": "dsh-session-log",
-  "version": "0.1.0",
-  "description": "读取/解码 DSH 会话日志：查问题、看会话历史、统计压缩次数；支持跨会话与导出解压后的 JSONL。",
+  "version": "0.1.1",
+  "description": "读取/解码 DSH 会话日志：查问题、看历史、统计压缩次数；解码只回临时路径不灌日志正文，免写 zstd 脚本，跨会话可用。",
   "type": "module",
   "main": "index.js",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "session",
+    "log",
+    "compaction",
+    "zstd",
+    "tool"
+  ],
+  "license": "MIT",
+  "author": "qcy-good",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/qcy-good/dsh-session-log.git"
+  },
+  "homepage": "https://github.com/qcy-good/dsh-session-log#readme",
+  "bugs": {
+    "url": "https://github.com/qcy-good/dsh-session-log/issues"
+  },
   "exports": {
     ".": "./index.js",
     "./locale/*.json": "./locale/*.json"
