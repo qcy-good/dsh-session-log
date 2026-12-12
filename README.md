@@ -7,9 +7,10 @@
 - **不让日志正文进上下文**：`decode` 只返回临时 JSONL 路径、行数和字节数（约 50 tokens），不把 36MB 日志灌进模型；后续 `read`/`grep` 只读需要的部分。
 - **免写 zstd 解码脚本**：`session.v4.jsonl.zstd` 是多帧拼接，Node 的 `zstdDecompressSync` 只解第一帧；本插件自己逐帧解析，模型不必临时试错。
 - **实测速度**：1.27MB zstd / 762 帧 → 4.13MB JSONL，解压 28.2ms、解析 14.1ms、建 JSONL+写盘 17.1ms，合计 **59.5ms**；当前 36.7MB live 日志导出约 **0.5s** 级。
-- **省的是脚本试错 + 大段日志入上下文**：自己写解码脚本再读日志，通常要 15K–300K+ tokens/次；本插件 `summary` 约 0.5–1K、`decode` 约 50、按需读 1–20K，合计约 2–22K tokens/次。固定成本只有 schema 约 100–180 tokens（v0.1.3 起 description 精简为 90 字、无 section），且在缓存前缀里。
+- **省的是脚本试错 + 大段日志入上下文**：自己写解码脚本再读日志，通常要 15K–300K+ tokens/次；本插件 `summary` 约 0.5–1K、`decode` 约 50、按需读 1–20K，合计约 2–22K tokens/次。固定成本只有 schema 约 100–180 tokens（v0.1.3 起 description 精简为 90 字、无 section；v0.1.4 加临时文件自动清理），且在缓存前缀里。
 - **新会话自动会用**：工具 schema 自动进入系统提示；v0.1.3 起 tool description 精简为 90 字并保留“查会话问题/解码日志优先用 session_log，不要临时写 zstd 脚本”，不再额外注册 system prompt section。
 - **A/B 实测**：`sectionMode: none` + 增强 description 的新 subagent 仍主动调用 `summary/list/decode`，未写 zstd；v0.1.3 进一步把 description 压到 90 字，复测仍正确选 action。按“最新 user 消息”动态注入会在 time-context/后台 subagent 通知下漏注入或误注入，所以 v0.1.2 采用 A、v0.1.3 精简 description。
+- **临时文件会清理**：`decode` 写到 `os.tmpdir()`，插件加载和每次 `decode` 前清理自己的 `dsh-session-*.jsonl`；默认保留 24 小时、最多 10 个、总计 256MB，同一会话覆盖同一文件，不碰其他程序的临时文件。
 - **跨会话 + 压缩历史**：`summary` 报告压缩次数/时间/规模、事件计数和继承关系；`list` 查最近会话；`decode` 支持当前、活动、归档会话。
 
 ## 解决什么

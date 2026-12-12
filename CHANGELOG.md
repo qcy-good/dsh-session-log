@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.4（2026-12-12）
+
+- `decode` 临时文件自动清理：只扫 `os.tmpdir()` 下本插件前缀 `dsh-session-*.jsonl`，默认保留 24 小时、最多 10 个、总计 256MB；插件加载和每次 `decode` 前各执行一次。
+- 同一会话重复 `decode` 仍覆盖同一文件；不同会话各一个文件，过期/超限自动删除；不触碰其他程序的临时文件。
+- 新增配置 `tempRetentionHours` / `tempMaxFiles` / `tempMaxTotalMB`（默认 24 / 10 / 256）。
+- selftest 增加临时文件清理用例；真实 subagent 测试确认 `decode` 仍正常。
+
 ## v0.1.3（2026-12-12）
 
 - 精简 tool description：160 字 → 90 字，action/session/limit 的说明交给 `parameters`，不再在 description 里重复。

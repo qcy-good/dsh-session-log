@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import zlib from 'node:zlib'
-import { buildSessionJsonl, decodeSessionLog, parseSessionText, summarizeSession } from './index.js'
+import { buildSessionJsonl, decodeSessionLog, parseSessionText, pruneTempDecodedSessions, summarizeSession } from './index.js'
 
 if (typeof zlib.zstdCompressSync !== 'function') {
   throw new Error('this Node build lacks zlib.zstdCompressSync')
@@ -63,4 +66,38 @@ assert.equal(exportedLines.length, 4)
 assert.equal(JSON.parse(exportedLines[0]).type, 'session')
 assert.equal(JSON.parse(exportedLines[1]).type, 'compaction/summary')
 
-console.log('selftest: 8 passed')
+const cleanupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-session-selftest-cleanup-'))
+try {
+  const oldFile = path.join(cleanupDir, 'dsh-session-old.jsonl')
+  const newFile = path.join(cleanupDir, 'dsh-session-new.jsonl')
+  const foreignFile = path.join(cleanupDir, 'keep-me.jsonl')
+  fs.writeFileSync(oldFile, 'old')
+  fs.writeFileSync(newFile, 'new')
+  fs.writeFileSync(foreignFile, 'keep')
+  const oldTime = new Date(Date.now() - 48 * 3600 * 1000)
+  fs.utimesSync(oldFile, oldTime, oldTime)
+
+  const pruned = pruneTempDecodedSessions({ retentionHours: 24, maxFiles: 10, maxTotalMB: 256 }, cleanupDir)
+  assert.equal(pruned.removed, 1)
+  assert.equal(pruned.kept, 1)
+  assert.equal(fs.existsSync(oldFile), false)
+  assert.equal(fs.existsSync(newFile), true)
+  assert.equal(fs.existsSync(foreignFile), true)
+
+  const aFile = path.join(cleanupDir, 'dsh-session-a.jsonl')
+  const bFile = path.join(cleanupDir, 'dsh-session-b.jsonl')
+  fs.writeFileSync(aFile, 'a')
+  fs.writeFileSync(bFile, 'b')
+  const aTime = new Date(Date.now() - 3600 * 1000)
+  fs.utimesSync(aFile, aTime, aTime)
+
+  const limited = pruneTempDecodedSessions({ retentionHours: 240, maxFiles: 1, maxTotalMB: 256 }, cleanupDir)
+  assert.equal(limited.kept, 1)
+  const remaining = fs.readdirSync(cleanupDir).filter((name) => name.startsWith('dsh-session-'))
+  assert.deepEqual(remaining, ['dsh-session-b.jsonl'])
+  assert.equal(fs.existsSync(foreignFile), true)
+} finally {
+  fs.rmSync(cleanupDir, { recursive: true, force: true })
+}
+
+console.log('selftest: 9 passed')

@@ -389,8 +389,70 @@ function summarizeFile(file) {
   return { summary: summarizeSession(parsed.header, parsed.events), truncated: decoded.truncated }
 }
 
+const TEMP_DECODE_PREFIX = 'dsh-session-'
+const TEMP_DECODE_SUFFIX = '.jsonl'
+const DEFAULT_TEMP_LIMITS = { retentionHours: 24, maxFiles: 10, maxTotalMB: 256 }
+
+/** Normalize the temp-file retention configuration. */
+function normalizeTempLimits(rawConfig) {
+  const config = rawConfig && typeof rawConfig === 'object' ? rawConfig : {}
+  const retentionHours = Number(config.tempRetentionHours)
+  const maxFiles = Number(config.tempMaxFiles)
+  const maxTotalMB = Number(config.tempMaxTotalMB)
+  return {
+    retentionHours: Number.isFinite(retentionHours) && retentionHours > 0 ? retentionHours : DEFAULT_TEMP_LIMITS.retentionHours,
+    maxFiles: Number.isFinite(maxFiles) && maxFiles >= 1 ? Math.floor(maxFiles) : DEFAULT_TEMP_LIMITS.maxFiles,
+    maxTotalMB: Number.isFinite(maxTotalMB) && maxTotalMB > 0 ? maxTotalMB : DEFAULT_TEMP_LIMITS.maxTotalMB,
+  }
+}
+
+/** Delete only this plugin's stale decoded temp files; never touch other temp files. */
+export function pruneTempDecodedSessions(limits, dir = os.tmpdir()) {
+  const cutoff = Date.now() - limits.retentionHours * 3600 * 1000
+  const maxTotalBytes = limits.maxTotalMB * 1024 * 1024
+  let names = []
+  try {
+    names = fs.readdirSync(dir)
+  } catch {
+    return { kept: 0, removed: 0 }
+  }
+  const files = []
+  for (const name of names) {
+    if (!name.startsWith(TEMP_DECODE_PREFIX) || !name.endsWith(TEMP_DECODE_SUFFIX)) continue
+    const file = path.join(dir, name)
+    try {
+      const stat = fs.statSync(file)
+      if (stat.isFile()) files.push({ file, mtimeMs: stat.mtimeMs, size: stat.size })
+    } catch {
+      // ignore files that disappear or cannot be read
+    }
+  }
+  files.sort((a, b) => b.mtimeMs - a.mtimeMs)
+  let kept = 0
+  let removed = 0
+  let total = 0
+  for (const entry of files) {
+    const tooOld = entry.mtimeMs < cutoff
+    const tooMany = kept >= limits.maxFiles
+    const tooBig = total + entry.size > maxTotalBytes
+    if (tooOld || tooMany || tooBig) {
+      try {
+        fs.unlinkSync(entry.file)
+        removed += 1
+      } catch {
+        // ignore a file another process already removed
+      }
+    } else {
+      kept += 1
+      total += entry.size
+    }
+  }
+  return { kept, removed }
+}
+
 /** Write a decoded JSONL to a temp file and return its bounded description. */
-function writeDecodedSession(text, label) {
+function writeDecodedSession(text, label, tempLimits) {
+  pruneTempDecodedSessions(tempLimits || DEFAULT_TEMP_LIMITS)
   const safe = String(label || 'session').replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80) || 'session'
   const outputPath = path.join(os.tmpdir(), `dsh-session-${safe}.jsonl`)
   fs.writeFileSync(outputPath, text)
@@ -413,7 +475,9 @@ function renderDecode(label, output, source, truncated) {
  * nudge, so no global system-prompt section is registered.
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
-export function apply(ctx) {
+export function apply(ctx, rawConfig) {
+  const tempLimits = normalizeTempLimits(rawConfig)
+  pruneTempDecodedSessions(tempLimits)
   const toolDefinition = {
     name: 'session_log',
     description: '读取/解码 DSH 会话日志；查压缩历史、最近会话；decode 只给临时 JSONL 路径，不灌日志正文；需要查会话问题或解码日志时优先用本工具，不要临时写 zstd 解码脚本。',
@@ -481,7 +545,7 @@ export function apply(ctx) {
         if (current) {
           const session = agent.session
           const text = buildSessionJsonl(session.header, session.snapshotEvents())
-          const output = writeDecodedSession(text, session.header && session.header.id)
+          const output = writeDecodedSession(text, session.header && session.header.id, tempLimits)
           return renderDecode(
             session.header && session.header.id ? session.header.id : 'current',
             output,
@@ -492,7 +556,7 @@ export function apply(ctx) {
         if (live) {
           const session = live.session
           const text = buildSessionJsonl(session.header, session.snapshotEvents())
-          const output = writeDecodedSession(text, session.header && session.header.id)
+          const output = writeDecodedSession(text, session.header && session.header.id, tempLimits)
           return renderDecode(
             session.header && session.header.id ? session.header.id : target,
             output,
@@ -504,7 +568,7 @@ export function apply(ctx) {
         const decoded = decodeSessionLog(fs.readFileSync(file))
         const parsed = parseSessionText(decoded.text)
         if (!parsed.header) throw new Error(`会话日志没有 session 头：${file}`)
-        const output = writeDecodedSession(decoded.text, parsed.header.id)
+        const output = writeDecodedSession(decoded.text, parsed.header.id, tempLimits)
         return renderDecode(parsed.header.id, output, '会话日志', decoded.truncated)
       }
 

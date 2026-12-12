@@ -12,11 +12,12 @@
 | 仓库 topic | `dsh-plugin`、`deepseek-harness` |
 | 市场条目 | `data/plugins/qcy-good__dsh-session-log.yml`（category `development`），镜像在 `market/` |
 | 收录 PR | **待提**；仓库创建于 2026-12-12，市场 CI 的 1 天 repo-age 规则在 2026-12-13 后满足 |
-| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.3 |
+| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.4 |
 | npm | 不发布 |
 
 ## 二、卖点（写进市场条目的口径）
 
+- v0.1.4 加临时文件自动清理：只清 `os.tmpdir()` 下本插件前缀 `dsh-session-*.jsonl`，默认 24 小时 / 10 个 / 256MB，插件加载和每次 `decode` 前各跑一次；同会话覆盖、不碰其他程序文件。
 - v0.1.3 采用 A 并精简 description 到 90 字：description 承担“优先用、别写 zstd”的行为提示，action/session/limit 细节交给 `parameters`；无额外 system prompt section；schema 约 100–180 tokens/请求，缓存后更小；
 - A/B 真实 subagent 验证：A（无 section、仅增强 description）仍主动用 `summary/list/decode`，未写 zstd；B（按最新 user 消息动态注入）在 time-context/后台通知下漏/误注入，不采用；
 - schema 是插件自创的工具定义（name/description/parameters/output），不是 DSH 原生工具；不装插件就没有；
