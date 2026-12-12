@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.2（2026-12-12）
+
+- 采用 A：把“优先用 session_log、不要临时写 zstd 脚本”并入工具 description，移除全局 system prompt section；`inject` 从 `['tools','agents','systemPrompt']` 改为 `['tools','agents']`。
+- A/B 真实 subagent 测试：A（无 section、只靠增强 description）仍主动调用 `session_log summary/list/decode`，未写 zstd；B（按最新 user 消息动态注入）在 time-context/后台 subagent 通知下出现漏注入和误注入，暂不采用。
+- 固定开销由 section 50–70 + schema 150–250 变为 schema+nudge 170–290，净省约 10–50 tokens/请求；缓存后有效差异更小。
+- README/PUBLISHING/市场条目同步说明：schema 是插件自创的工具定义，不是 DSH 原生工具。
+
 ## v0.1.1（2026-12-12）
 
 - 系统提示词 section 缩短：删掉 action 列表（工具描述已有），只留“查会话问题/解码日志用 session_log，不要写 zstd 脚本”；约省几十 tokens。

@@ -12,15 +12,18 @@
 | 仓库 topic | `dsh-plugin`、`deepseek-harness` |
 | 市场条目 | `data/plugins/qcy-good__dsh-session-log.yml`（category `development`），镜像在 `market/` |
 | 收录 PR | **待提**；仓库创建于 2026-12-12，市场 CI 的 1 天 repo-age 规则在 2026-12-13 后满足 |
-| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.1 |
+| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.2 |
 | npm | 不发布 |
 
 ## 二、卖点（写进市场条目的口径）
 
+- v0.1.2 采用 A：description 承担“优先用、别写 zstd”的行为提示，无额外 system prompt section；固定约 schema+nudge 170–290 tokens/请求，缓存后更小；
+- A/B 真实 subagent 验证：A（无 section、仅增强 description）仍主动用 `summary/list/decode`，未写 zstd；B（按最新 user 消息动态注入）在 time-context/后台通知下漏/误注入，不采用；
+- schema 是插件自创的工具定义（name/description/parameters/output），不是 DSH 原生工具；不装插件就没有；
 - decode 只回临时路径，不把日志正文灌进模型上下文；
 - 逐帧解析多帧 zstd，模型不必临时写解码脚本；
 - 实测 1.27MB zstd → 4.13MB JSONL 约 59.5ms；36.7MB live 导出约 0.5s；
-- 自己写脚本+灌日志约 15K–300K+ tokens/次；本插件约 2–22K tokens/次（固定 section+schema 约 300–450，缓存后更小）；
+- 自己写脚本+灌日志约 15K–300K+ tokens/次；本插件约 2–22K tokens/次；
 - 跨会话、压缩历史、继承标注、当前/活动/归档会话都可查。
 
 ## 三、发一版摘要

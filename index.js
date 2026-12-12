@@ -6,9 +6,10 @@
  * this plugin walks the frame headers itself and decompresses each frame.
  *
  * The tool is registered globally, so a new session sees `session_log` in its
- * tool list without any per-session instruction from the user. A system-prompt
- * section also tells the model to use this tool when it decides to decode a
- * session during an investigation, instead of writing an ad-hoc zstd script.
+ * tool list without any per-session instruction from the user. The tool
+ * description itself asks the model to prefer this tool when it decides to
+ * decode a session during an investigation, instead of writing an ad-hoc zstd
+ * script; no global system-prompt section is registered.
  */
 import fs from 'node:fs'
 import os from 'node:os'
@@ -16,7 +17,7 @@ import path from 'node:path'
 import zlib from 'node:zlib'
 
 export const name = 'session-log'
-export const inject = ['tools', 'agents', 'systemPrompt']
+export const inject = ['tools', 'agents']
 
 const ZSTD_MAGIC = 0xfd2fb528
 const SKIPPABLE_MASK = 0xfffffff0
@@ -408,13 +409,14 @@ function renderDecode(label, output, source, truncated) {
 }
 
 /**
- * Register the global session_log tool and the investigation-time system prompt.
+ * Register the global session_log tool. The description carries the behavioral
+ * nudge, so no global system-prompt section is registered.
  * @param {import('@deepseek-ai/cordis').Context} ctx
  */
 export function apply(ctx) {
   const toolDefinition = {
     name: 'session_log',
-    description: '读取/解码 DSH 会话日志：查问题、看会话历史、统计压缩次数。action=summary（压缩历史/事件计数）、list（最近会话）、decode（导出解压后的 JSONL 临时文件）；session 默认当前，可传会话 id 或日志路径。',
+    description: '读取/解码 DSH 会话日志：查问题、看会话历史、统计压缩次数。需要查会话问题或解码会话日志时优先用本工具，不要临时写 zstd 解码脚本。action=summary（压缩历史/事件计数）、list（最近会话）、decode（导出解压后的 JSONL 临时文件）；session 默认当前，可传会话 id 或日志路径。',
     parameters: {
       action: {
         type: 'string',
@@ -511,13 +513,4 @@ export function apply(ctx) {
   }
 
   ctx.effect(() => ctx.tools.register(toolDefinition), 'session_log tool')
-  ctx.effect(
-    () => ctx.systemPrompt.section({
-      name: 'session-log',
-      order: 60,
-      text: '查会话问题、需要解码会话日志或统计压缩历史时，用 session_log；不要临时写 zstd 解码脚本。',
-      interpolate: false,
-    }),
-    'session-log:system-prompt',
-  )
 }
