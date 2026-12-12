@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.1.3（2026-12-12）
+
+- 精简 tool description：160 字 → 90 字，action/session/limit 的说明交给 `parameters`，不再在 description 里重复。
+- 真实 subagent 测试：无 section、仅 90 字 description 时仍正确调用 `summary` / `decode`，未写 zstd；action 从 `parameters.action` 的 enum 读到。
+- schema 约 150–250 → 约 100–180，净省约 50–80 tokens/请求；缓存后有效差异更小。
+- 无行为变更：不改 `inject`、不加 section、不改工具参数。
+
 ## v0.1.2（2026-12-12）
 
 - 采用 A：把“优先用 session_log、不要临时写 zstd 脚本”并入工具 description，移除全局 system prompt section；`inject` 从 `['tools','agents','systemPrompt']` 改为 `['tools','agents']`。

@@ -7,9 +7,9 @@
 - **不让日志正文进上下文**：`decode` 只返回临时 JSONL 路径、行数和字节数（约 50 tokens），不把 36MB 日志灌进模型；后续 `read`/`grep` 只读需要的部分。
 - **免写 zstd 解码脚本**：`session.v4.jsonl.zstd` 是多帧拼接，Node 的 `zstdDecompressSync` 只解第一帧；本插件自己逐帧解析，模型不必临时试错。
 - **实测速度**：1.27MB zstd / 762 帧 → 4.13MB JSONL，解压 28.2ms、解析 14.1ms、建 JSONL+写盘 17.1ms，合计 **59.5ms**；当前 36.7MB live 日志导出约 **0.5s** 级。
-- **省的是脚本试错 + 大段日志入上下文**：自己写解码脚本再读日志，通常要 15K–300K+ tokens/次；本插件 `summary` 约 0.5–1K、`decode` 约 50、按需读 1–20K，合计约 2–22K tokens/次。固定成本只有 schema+nudge 约 170–290 tokens（v0.1.2 起不再有 section），且在缓存前缀里。
-- **新会话自动会用**：工具 schema 自动进入系统提示；v0.1.2 起 tool description 本身要求“查会话问题/解码日志优先用 session_log，不要临时写 zstd 脚本”，不再额外注册 system prompt section。
-- **A/B 实测**：`sectionMode: none` + 增强 description 的新 subagent 仍主动调用 `summary/list/decode`，未写 zstd；按“最新 user 消息”动态注入会在 time-context/后台 subagent 通知下漏注入或误注入，所以 v0.1.2 采用 A。
+- **省的是脚本试错 + 大段日志入上下文**：自己写解码脚本再读日志，通常要 15K–300K+ tokens/次；本插件 `summary` 约 0.5–1K、`decode` 约 50、按需读 1–20K，合计约 2–22K tokens/次。固定成本只有 schema 约 100–180 tokens（v0.1.3 起 description 精简为 90 字、无 section），且在缓存前缀里。
+- **新会话自动会用**：工具 schema 自动进入系统提示；v0.1.3 起 tool description 精简为 90 字并保留“查会话问题/解码日志优先用 session_log，不要临时写 zstd 脚本”，不再额外注册 system prompt section。
+- **A/B 实测**：`sectionMode: none` + 增强 description 的新 subagent 仍主动调用 `summary/list/decode`，未写 zstd；v0.1.3 进一步把 description 压到 90 字，复测仍正确选 action。按“最新 user 消息”动态注入会在 time-context/后台 subagent 通知下漏注入或误注入，所以 v0.1.2 采用 A、v0.1.3 精简 description。
 - **跨会话 + 压缩历史**：`summary` 报告压缩次数/时间/规模、事件计数和继承关系；`list` 查最近会话；`decode` 支持当前、活动、归档会话。
 
 ## 解决什么
@@ -20,7 +20,7 @@ DSH 的 `session.v4.jsonl.zstd` 不是一个普通 zstd 文件，而是**多条 
 - 流式解码器遇到第二帧的 magic 会报 `Unknown frame descriptor`；
 - 直接按文本读又会读到压缩字节。
 
-本插件把逐帧解析、解压、统计和导出封进 Host 工具 `session_log`。注册后 schema 自动进入系统提示，**工具 description 本身要求模型在查问题、决定解码会话时优先使用它**；v0.1.2 起不再注册全局 system prompt section，避免“不用也带”的常驻开销。
+本插件把逐帧解析、解压、统计和导出封进 Host 工具 `session_log`。注册后 schema 自动进入系统提示，**工具 description 本身要求模型在查问题、决定解码会话时优先使用它**；v0.1.3 起 description 精简为 90 字，action/session/limit 细节由 `parameters` 承担，不再注册全局 system prompt section，避免“不用也带”的常驻开销。
 
 ## 用法
 

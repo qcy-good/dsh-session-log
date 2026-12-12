@@ -416,7 +416,7 @@ function renderDecode(label, output, source, truncated) {
 export function apply(ctx) {
   const toolDefinition = {
     name: 'session_log',
-    description: '读取/解码 DSH 会话日志：查问题、看会话历史、统计压缩次数。需要查会话问题或解码会话日志时优先用本工具，不要临时写 zstd 解码脚本。action=summary（压缩历史/事件计数）、list（最近会话）、decode（导出解压后的 JSONL 临时文件）；session 默认当前，可传会话 id 或日志路径。',
+    description: '读取/解码 DSH 会话日志；查压缩历史、最近会话；decode 只给临时 JSONL 路径，不灌日志正文；需要查会话问题或解码日志时优先用本工具，不要临时写 zstd 解码脚本。',
     parameters: {
       action: {
         type: 'string',
