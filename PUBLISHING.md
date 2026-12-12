@@ -35,7 +35,7 @@
 | 文件 | 作用 |
 |---|---|
 | `market/qcy-good__dsh-session-log.yml` | 上游条目副本（与上游一致，不带注释） |
-| `market/PR-body.md` | 市场 PR 正文草稿 |
+| `../docs/market/dsh-session-log.md` | 市场 PR 正文草稿（容器统一存放） |
 | `PUBLISHING.md` | 本文件 |
 | `icon.svg` / `assets/` | 暂无；市场 tile 用默认，后续可补 GitHub 托管位图 |
 
