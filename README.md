@@ -11,7 +11,7 @@
 - **新会话自动会用**：工具 schema 自动进入系统提示；v0.1.3 起 tool description 精简为 90 字并保留“查会话问题/解码日志优先用 session_log，不要临时写 zstd 脚本”，不再额外注册 system prompt section。
 - **A/B 实测**：`sectionMode: none` + 增强 description 的新 subagent 仍主动调用 `summary/list/decode`，未写 zstd；v0.1.3 进一步把 description 压到 90 字，复测仍正确选 action。按“最新 user 消息”动态注入会在 time-context/后台 subagent 通知下漏注入或误注入，所以 v0.1.2 采用 A、v0.1.3 精简 description。
 - **临时文件会清理**：`decode` 写到 `os.tmpdir()`，插件加载和每次 `decode` 前清理自己的 `dsh-session-*.jsonl`；默认保留 24 小时、最多 10 个、总计 256MB，同一会话覆盖同一文件，不碰其他程序的临时文件。
-- **跨会话 + 压缩历史**：`summary` 报告压缩次数/时间/规模、事件计数和继承关系；`list` 查最近会话；`decode` 支持当前、活动、归档会话。
+- **跨会话 + 压缩历史**：`summary` 报告压缩次数/时间/规模、事件计数和继承关系；`list` 查最近会话并显示会话标题；`decode` 支持当前、活动、归档会话。
 
 ## 解决什么
 
@@ -34,6 +34,8 @@ DSH 的 `session.v4.jsonl.zstd` 不是一个普通 zstd 文件，而是**多条 
 
 `summary` 返回会话头、压缩列表、事件计数和数据来源。
 
+`list` 返回最近会话，每行格式为 `id | 更新时间 | 标题 | cwd | 日志路径`。标题从 DSH 的 `sessionProjectionCache` 服务读取（零 I/O 内存读，不额外解析日志）；新建会话还没生成标题时显示 `(无标题)`，列不会错位。传未声明的参数（例如 `query`）会直接报错，不会被静默忽略。
+
 `decode` 把当前/活动会话的内存事件，或归档会话的日志，写成临时 JSONL：
 
 ```
@@ -55,7 +57,7 @@ DSH 的 `session.v4.jsonl.zstd` 不是一个普通 zstd 文件，而是**多条 
 ## 文件
 
 - `index.js`：多帧 zstd 解码、会话定位、summary/list/decode、工具 description 行为提示；
-- `selftest.mjs`：合成多帧日志、截断末帧、skippable 帧、JSONL 导出；
+- `selftest.mjs`：合成多帧日志、截断末帧、skippable 帧、JSONL 导出、临时文件清理、`list` 标题取值契约；
 - `cordis.patch.yml`：bundle 挂载行（row id `session-log`）；
 - `locale/{zh,en}.json`：插件页标题/简介。
 

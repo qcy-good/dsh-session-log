@@ -325,8 +325,36 @@ function readSessionHeader(file) {
   }
 }
 
-/** List recent sessions, newest first. */
-function listSessions(limit) {
+/**
+ * Read one session's title from the projection cache.
+ *
+ * The cache matches a stored record against the caller's header through its own
+ * `lifecycleIdentityOf(header)`, which reads `header.version` and maps it to the
+ * record's `formatVersion`. So the header must be passed UNCHANGED: a header
+ * rebuilt as `{ formatVersion, createdAt, cwd, isSeeded }` loses `version`,
+ * never matches, and silently yields no title (measured 0/47 that way, 47/47
+ * with the raw header). Never add a mapping here.
+ *
+ * `cachedSnapshot` is a zero-I/O read of the cache's stored rows, so this costs
+ * nothing beyond the header `listSessions` already reads. A brand-new session
+ * has no title row yet; a missing service or a throwing call degrades to null.
+ *
+ * Exported for selftest, which locks the "hand back the header, never a copy"
+ * contract.
+ */
+export function titleFromCache(cache, header) {
+  if (!cache || typeof cache.cachedSnapshot !== 'function' || !header) return null
+  try {
+    const snapshot = cache.cachedSnapshot(header, ['title'])
+    const title = snapshot && snapshot.values ? snapshot.values.title : undefined
+    return typeof title === 'string' && title.trim() !== '' ? title : null
+  } catch {
+    return null
+  }
+}
+
+/** List recent sessions, newest first; `getTitle(header)` supplies each title. */
+function listSessions(limit, getTitle) {
   const root = sessionsRoot()
   const sessions = []
   let workspaces = []
@@ -362,6 +390,7 @@ function listSessions(limit) {
     const header = readSessionHeader(session.path)
     return {
       id: session.id,
+      title: getTitle(header),
       cwd: header && typeof header.cwd === 'string' ? header.cwd : '',
       createdAt: header && typeof header.createdAt === 'number' ? header.createdAt : null,
       updatedAt: session.updatedAt,
@@ -376,7 +405,9 @@ function renderList(sessions) {
   if (sessions.length === 0) lines.push('- 无')
   for (const session of sessions) {
     const updated = session.updatedAt ? new Date(session.updatedAt).toISOString() : '?'
-    lines.push(`- ${session.id} | ${updated} | ${session.cwd || '?'} | ${session.path}`)
+    // The title cell never disappears: an empty one renders "(无标题)" so the
+    // pipe-separated columns stay aligned and parseable.
+    lines.push(`- ${session.id} | ${updated} | ${session.title || '(无标题)'} | ${session.cwd || '?'} | ${session.path}`)
   }
   return lines.join('\n')
 }
@@ -478,6 +509,23 @@ function renderDecode(label, output, source, truncated) {
 export function apply(ctx, rawConfig) {
   const tempLimits = normalizeTempLimits(rawConfig)
   pruneTempDecodedSessions(tempLimits)
+  // Resolve the projection cache lazily and once: its init is async (it opens a
+  // storage domain), so the service may be unregistered when this plugin's
+  // apply() runs. A missing service only costs the title column, never a throw.
+  let cacheResolved = false
+  let cacheService
+  const projectionCache = () => {
+    if (!cacheResolved) {
+      cacheResolved = true
+      try {
+        cacheService = ctx.get('sessionProjectionCache') || undefined
+      } catch {
+        cacheService = undefined
+      }
+    }
+    return cacheService
+  }
+  const ALLOWED_ARGS = new Set(['action', 'session', 'limit'])
   const toolDefinition = {
     name: 'session_log',
     description: '读取/解码 DSH 会话日志；查压缩历史、最近会话；decode 只给临时 JSONL 路径，不灌日志正文；需要查会话问题或解码日志时优先用本工具，不要临时写 zstd 解码脚本。',
@@ -502,10 +550,15 @@ export function apply(ctx, rawConfig) {
     },
     async execute(args, exec) {
       if (!exec.agent) throw new Error('session_log 需要在一个 Agent 会话中调用')
+      // Reject undeclared arguments instead of silently ignoring them: a caller
+      // that passes `query` and gets the full list back reads that as "no match".
+      for (const key of Object.keys(args ?? {})) {
+        if (!ALLOWED_ARGS.has(key)) throw new Error(`未知参数：${key}（可用：action、session、limit）`)
+      }
       const action = args.action || 'summary'
       if (action === 'list') {
         const limit = Math.min(20, Math.max(1, Number(args.limit) || 8))
-        return renderList(listSessions(limit))
+        return renderList(listSessions(limit, (header) => titleFromCache(projectionCache(), header)))
       }
 
       const agent = exec.agent

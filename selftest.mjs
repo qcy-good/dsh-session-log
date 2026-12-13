@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import zlib from 'node:zlib'
-import { buildSessionJsonl, decodeSessionLog, parseSessionText, pruneTempDecodedSessions, summarizeSession } from './index.js'
+import { buildSessionJsonl, decodeSessionLog, parseSessionText, pruneTempDecodedSessions, summarizeSession, titleFromCache } from './index.js'
 
 if (typeof zlib.zstdCompressSync !== 'function') {
   throw new Error('this Node build lacks zlib.zstdCompressSync')
@@ -66,6 +66,34 @@ assert.equal(exportedLines.length, 4)
 assert.equal(JSON.parse(exportedLines[0]).type, 'session')
 assert.equal(JSON.parse(exportedLines[1]).type, 'compaction/summary')
 
+// v0.1.5: list titles. The projection cache derives `formatVersion` from
+// `header.version` itself, so the header must reach it unchanged: rebuilding it
+// as { formatVersion, createdAt, cwd, isSeeded } drops `version` and silently
+// matches nothing (0/47 sessions in the real store). Lock both directions.
+let seenMeta
+let seenKeys
+const fakeCache = {
+  cachedSnapshot(meta, keys) {
+    seenMeta = meta
+    seenKeys = keys
+    return { asOfSeq: 7, values: { title: '接手 DshPlugin' } }
+  },
+}
+assert.equal(titleFromCache(fakeCache, parsed.header), '接手 DshPlugin')
+assert.equal(seenMeta, parsed.header, 'the header object itself must be passed')
+assert.equal(Object.hasOwn(seenMeta, 'formatVersion'), false, 'do not rebuild the header')
+assert.equal(seenMeta.version, 4, 'the cache reads header.version')
+assert.deepEqual(seenKeys, ['title'])
+
+// Every degradation path yields null instead of throwing.
+assert.equal(titleFromCache(undefined, parsed.header), null)
+assert.equal(titleFromCache({}, parsed.header), null)
+assert.equal(titleFromCache(fakeCache, null), null)
+assert.equal(titleFromCache({ cachedSnapshot: () => undefined }, parsed.header), null)
+assert.equal(titleFromCache({ cachedSnapshot: () => ({ asOfSeq: 1, values: { title: null } }) }, parsed.header), null)
+assert.equal(titleFromCache({ cachedSnapshot: () => ({ asOfSeq: 1, values: { title: '   ' } }) }, parsed.header), null)
+assert.equal(titleFromCache({ cachedSnapshot: () => { throw new Error('boom') } }, parsed.header), null)
+
 const cleanupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-session-selftest-cleanup-'))
 try {
   const oldFile = path.join(cleanupDir, 'dsh-session-old.jsonl')
@@ -100,4 +128,4 @@ try {
   fs.rmSync(cleanupDir, { recursive: true, force: true })
 }
 
-console.log('selftest: 9 passed')
+console.log('selftest: passed (multi-frame, truncation, skippable, summary, jsonl, temp prune, list title)')

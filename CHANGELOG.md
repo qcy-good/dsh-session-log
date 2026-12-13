@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.5（2026-12-13）
+
+- `list` 增加会话标题列：从 DSH 的 `sessionProjectionCache` 服务读取（零 I/O 内存读），不再只能看 UUID 猜是哪个会话。取不到标题时显示 `(无标题)`，列不会错位。
+- **注意实现契约**：`cachedSnapshot(header, ['title'])` 必须收到**原样的 session header**——服务内部自己用 `header.version` 映射 `formatVersion`；若把 header 重建成 `{ formatVersion, createdAt, cwd, isSeeded }` 丢了 `version`，会静默匹配失败（实测原始 header 47/47 命中，重建后 0/47）。插件里不做任何字段映射，selftest 锁住这一点。
+- 服务缺失或调用异常时降级为 `(无标题)`，插件不崩；服务句柄惰性获取（其初始化是异步的，`apply` 时可能还没注册）。
+- 未声明参数改为报错：`session_log({action:'list', query:'接手'})` 现在抛 `未知参数：query（可用：action、session、limit）`，不再静默返回全量列表。此前静默忽略会被误读成「没有匹配结果」。
+- 无其他行为变更：解码器、`summary`、`decode`、临时文件清理、`inject`、工具 description 均未改。
+
 ## v0.1.4（2026-12-12）
 
 - `decode` 临时文件自动清理：只扫 `os.tmpdir()` 下本插件前缀 `dsh-session-*.jsonl`，默认保留 24 小时、最多 10 个、总计 256MB；插件加载和每次 `decode` 前各执行一次。
