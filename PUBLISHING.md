@@ -10,9 +10,10 @@
 | 安装态（本机） | `link:C:/Users/Yang/Desktop/DshPlugin/dsh-session-log` → 市场归为 `linked`，看不到自己的「有新版本」徽标 |
 | 安装串（对外） | `dsh plugin --profile web add github:qcy-good/dsh-session-log` |
 | 仓库 topic | `dsh-plugin`、`deepseek-harness` |
-| 市场条目 | `data/plugins/qcy-good__dsh-session-log.yml`（category `development`），镜像在 `market/` |
-| 收录 PR | **待提**；仓库创建于 2026-12-12，市场 CI 的 1 天 repo-age 规则在 2026-12-13 后满足 |
-| 版本说明 | GitHub Release 跟随 `package.json` 的 `version`；当前 v0.1.4 |
+| 市场条目 | `data/plugins/qcy-good__dsh-session-log.yml`（category `dev`），镜像在 `market/` |
+| 收录 PR | `#22598`（open；与 dsh-compact-once 同一 PR；2 文件 +12/-0；`check` 绿，`Submission gate` 红在 0.7 天） |
+| repo-age 窗口 | 建仓 2026-12-12 05:40 +08；最早可提 2026-12-13 07:40 +08（26h 缓冲）；本 PR 在 14h 时提，早于窗口 |
+| 版本说明 | 远端最新 Release `v0.1.4`；本地 `package.json` 0.1.5、tag `v0.1.5` 已打但未推（`main` ahead 2），三件套未闭环 |
 | npm | 不发布 |
 
 ## 二、卖点（写进市场条目的口径）
@@ -42,6 +43,7 @@
 
 ## 五、待办
 
-- 2026-12-13 提市场 PR（两条一起，最多 3 条）：`data/plugins/qcy-good__dsh-session-log.yml`；
-- 市场数据上游 CI 每日抓取 + 本地缓存，合并后最长 24 小时可见；
+- `#22598` 已在途：不重开、不推空提交；等 `regate` 队列。2026-12-14 实测前面有 120 个更老的同类年龄红卡，每 6 小时一轮、每轮最多 20 个（实际 13 个），预计 1.5–2.3 天轮到；合并后市场数据最长 24 小时生效。
+- v0.1.5 三件套补齐：推 `main` + tag `v0.1.5` + 建同名 Release（正文用 `CHANGELOG.md` 0.1.5 段）；现在远端 Release 仍是 v0.1.4。
+- 下次新插件按 `..\docs\发版与市场.md` 第 3.0/10.0 节排期：决定上架当天建公开仓，`created_at` 满 26 小时后再提 PR，首轮即绿，不依赖 `regate`。
 - 图标/截图可选，补的时候市场 tile 用 `icon:`，必须是 GitHub 托管的 png/jpg/webp，不收 svg。
