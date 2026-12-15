@@ -34,7 +34,7 @@ DSH 的 `session.v4.jsonl.zstd` 不是一个普通 zstd 文件，而是**多条 
 
 `summary` 返回会话头、压缩列表、事件计数和数据来源。
 
-`list` 返回最近会话，每行格式为 `id | 更新时间 | 标题 | cwd | 日志路径`。标题从 DSH 的 `sessionProjectionCache` 服务读取（零 I/O 内存读，不额外解析日志）；新建会话还没生成标题时显示 `(无标题)`，列不会错位。传未声明的参数（例如 `query`）会直接报错，不会被静默忽略。
+`list` 返回最近会话，每行格式为 `id | 更新时间 | 标题 | cwd | 日志路径`。标题从 DSH 的 `sessionProjections.getProjectionsFromCache` 读取（DSH 0.2.3-alpha.4+；先读当前格式，再以 `acceptLowerFormatVersion` 兜底，零 I/O 内存读，不额外解析日志）；旧版 DSH 自动回退 `sessionProjectionCache.cachedSnapshot`。新建会话还没生成标题时显示 `(无标题)`，列不会错位。传未声明的参数（例如 `query`）会直接报错，不会被静默忽略。
 
 `decode` 把当前/活动会话的内存事件，或归档会话的日志，写成临时 JSONL：
 

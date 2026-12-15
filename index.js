@@ -325,32 +325,62 @@ function readSessionHeader(file) {
   }
 }
 
+/** Pull a non-blank title string out of a projection snapshot. */
+function titleOf(snapshot) {
+  const title = snapshot && snapshot.values ? snapshot.values.title : undefined
+  return typeof title === 'string' && title.trim() !== '' ? title : null
+}
+
 /**
- * Read one session's title from the projection cache.
+ * Read one session's title from the projection registry (DSH 0.2.3-alpha.4+).
  *
- * The cache matches a stored record against the caller's header through its own
- * `lifecycleIdentityOf(header)`, which reads `header.version` and maps it to the
- * record's `formatVersion`. So the header must be passed UNCHANGED: a header
- * rebuilt as `{ formatVersion, createdAt, cwd, isSeeded }` loses `version`,
- * never matches, and silently yields no title (measured 0/47 that way, 47/47
- * with the raw header). Never add a mapping here.
+ * Two-step read, matching DSH's own api-session: current Session format first,
+ * then the lower format as a fallback. Both are zero-I/O views of the persisted
+ * cache, so this costs nothing beyond the header `listSessions` already reads.
  *
- * `cachedSnapshot` is a zero-I/O read of the cache's stored rows, so this costs
- * nothing beyond the header `listSessions` already reads. A brand-new session
- * has no title row yet; a missing service or a throwing call degrades to null.
- *
- * Exported for selftest, which locks the "hand back the header, never a copy"
- * contract.
+ * The header must be passed UNCHANGED: the persisted provider matches a stored
+ * record through `lifecycleIdentityOf(header)`, which reads `header.version` and
+ * maps it to the record's `formatVersion`. A header rebuilt as
+ * `{ formatVersion, createdAt, cwd, isSeeded }` loses `version`, never matches,
+ * and silently yields no title (measured 0/47 that way, 47/47 with the raw
+ * header). Never add a mapping here.
  */
-export function titleFromCache(cache, header) {
-  if (!cache || typeof cache.cachedSnapshot !== 'function' || !header) return null
+function titleFromProjections(projections, header) {
+  if (!projections || typeof projections.getProjectionsFromCache !== 'function' || !header) return null
   try {
-    const snapshot = cache.cachedSnapshot(header, ['title'])
-    const title = snapshot && snapshot.values ? snapshot.values.title : undefined
-    return typeof title === 'string' && title.trim() !== '' ? title : null
+    const snapshot = projections.getProjectionsFromCache(header, ['title'])
+      ?? projections.getProjectionsFromCache(header, ['title'], { acceptLowerFormatVersion: true })
+    return titleOf(snapshot)
   } catch {
     return null
   }
+}
+
+/**
+ * Read one session's title from the legacy projection cache (DSH 0.2.3-alpha.3
+ * and earlier). The same "hand back the header, never a copy" contract applies.
+ * Kept so sessions still get titles on older DSH releases, which lack the
+ * projection registry.
+ */
+function titleFromLegacyCache(cache, header) {
+  if (!cache || typeof cache.cachedSnapshot !== 'function' || !header) return null
+  try {
+    return titleOf(cache.cachedSnapshot(header, ['title']))
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Resolve one session's title across DSH releases: the projection registry
+ * first, then the legacy cache. A brand-new session has no title row yet; a
+ * missing service or a throwing call degrades to null.
+ *
+ * Exported for selftest, which locks the "hand back the header, never a copy"
+ * contract for both paths.
+ */
+export function titleFromCache(projections, legacyCache, header) {
+  return titleFromProjections(projections, header) ?? titleFromLegacyCache(legacyCache, header)
 }
 
 /** List recent sessions, newest first; `getTitle(header)` supplies each title. */
@@ -509,21 +539,29 @@ function renderDecode(label, output, source, truncated) {
 export function apply(ctx, rawConfig) {
   const tempLimits = normalizeTempLimits(rawConfig)
   pruneTempDecodedSessions(tempLimits)
-  // Resolve the projection cache lazily and once: its init is async (it opens a
-  // storage domain), so the service may be unregistered when this plugin's
-  // apply() runs. A missing service only costs the title column, never a throw.
-  let cacheResolved = false
-  let cacheService
-  const projectionCache = () => {
-    if (!cacheResolved) {
-      cacheResolved = true
+  // Resolve the title services lazily and once: their init is async (the
+  // projection registry depends on sessionData, and the legacy cache opens a
+  // storage domain), so either service may be unregistered when apply() runs.
+  // The new registry is preferred; the legacy cache only serves older DSH
+  // releases. A missing service only costs the title column, never a throw.
+  let titleServicesResolved = false
+  let projectionService
+  let legacyCacheService
+  const titleServices = () => {
+    if (!titleServicesResolved) {
+      titleServicesResolved = true
       try {
-        cacheService = ctx.get('sessionProjectionCache') || undefined
+        projectionService = ctx.get('sessionProjections') || undefined
       } catch {
-        cacheService = undefined
+        projectionService = undefined
+      }
+      try {
+        legacyCacheService = ctx.get('sessionProjectionCache') || undefined
+      } catch {
+        legacyCacheService = undefined
       }
     }
-    return cacheService
+    return { projections: projectionService, legacyCache: legacyCacheService }
   }
   const ALLOWED_ARGS = new Set(['action', 'session', 'limit'])
   const toolDefinition = {
@@ -558,7 +596,8 @@ export function apply(ctx, rawConfig) {
       const action = args.action || 'summary'
       if (action === 'list') {
         const limit = Math.min(20, Math.max(1, Number(args.limit) || 8))
-        return renderList(listSessions(limit, (header) => titleFromCache(projectionCache(), header)))
+        const services = titleServices()
+        return renderList(listSessions(limit, (header) => titleFromCache(services.projections, services.legacyCache, header)))
       }
 
       const agent = exec.agent

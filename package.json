@@ -1,6 +1,6 @@
 {
   "name": "dsh-session-log",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "读取/解码 DSH 会话日志：查问题、看历史、统计压缩次数；解码只回临时路径不灌日志正文，免写 zstd 脚本，跨会话可用。",
   "type": "module",
   "main": "index.js",

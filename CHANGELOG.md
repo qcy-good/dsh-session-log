@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.1.6（2026-12-15）
+
+- 适配 DSH 0.2.3-alpha.4 起删除旧投影 API 的变更：`list` 标题优先读 `sessionProjections.getProjectionsFromCache`，先读当前 Session 格式，未命中再带 `acceptLowerFormatVersion: true` 读低格式（照官方 `api-session` 的两步写法）；修复 DSH 0.3.0-rc.2 下标题全部显示 `(无标题)` 的问题。
+- 保留旧版兼容：新服务不可用、返回空或抛错时回退 `sessionProjectionCache.cachedSnapshot`（DSH 0.2.3-alpha.3 及更早）；两条路径都原样传 header，不做 `version` → `formatVersion` 映射。
+- 暂不声明 `engines.dsh`：未实测新旧 API 的版本边界，双路径让插件继续在旧版 DSH 加载；运行版本 0.3.0-rc.2 实测通过。
+- selftest 增加双路径用例：当前格式命中、低格式兜底、旧 API 回退、空标题/抛错/服务缺失降级，并继续锁住「原样传 header」引用。
+- 无其他行为变更：解码器、`summary`、`decode`、临时文件清理、`inject`、工具 description 均未改。
+
 ## v0.1.5（2026-12-13）
 
 - `list` 增加会话标题列：从 DSH 的 `sessionProjectionCache` 服务读取（零 I/O 内存读），不再只能看 UUID 猜是哪个会话。取不到标题时显示 `(无标题)`，列不会错位。

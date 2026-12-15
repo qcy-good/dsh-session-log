@@ -66,33 +66,89 @@ assert.equal(exportedLines.length, 4)
 assert.equal(JSON.parse(exportedLines[0]).type, 'session')
 assert.equal(JSON.parse(exportedLines[1]).type, 'compaction/summary')
 
-// v0.1.5: list titles. The projection cache derives `formatVersion` from
-// `header.version` itself, so the header must reach it unchanged: rebuilding it
-// as { formatVersion, createdAt, cwd, isSeeded } drops `version` and silently
-// matches nothing (0/47 sessions in the real store). Lock both directions.
+// v0.1.6: list titles across DSH releases. The new projection registry
+// (`sessionProjections.getProjectionsFromCache`) is tried first with a two-step
+// format read, then the legacy cache (`cachedSnapshot`) for DSH releases before
+// 0.2.3-alpha.4. The persisted provider derives `formatVersion` from
+// `header.version` itself, so either path must receive the header object
+// unchanged: rebuilding it as { formatVersion, createdAt, cwd, isSeeded } drops
+// `version` and silently matches nothing (0/47 sessions in the real store).
+const titleSnapshot = { asOfSeq: 7, values: { title: '接手 DshPlugin' }, meta: {} }
+let newCalls
+let legacyCalled
+
+// New API, current format hit: first call has no options; legacy stays unused.
+newCalls = []
+const newProjections = {
+  getProjectionsFromCache(headerArg, keys, options) {
+    newCalls.push({ headerArg, keys, options })
+    return titleSnapshot
+  },
+}
+legacyCalled = 0
+const unusedLegacy = {
+  cachedSnapshot() {
+    legacyCalled += 1
+    return { asOfSeq: 1, values: { title: '旧版标签' } }
+  },
+}
+assert.equal(titleFromCache(newProjections, unusedLegacy, parsed.header), '接手 DshPlugin')
+assert.equal(newCalls.length, 1, 'current format answers in one call')
+assert.equal(newCalls[0].headerArg, parsed.header, 'the header object itself must be passed')
+assert.equal(Object.hasOwn(newCalls[0].headerArg, 'formatVersion'), false, 'do not rebuild the header')
+assert.equal(newCalls[0].headerArg.version, 4, 'the provider reads header.version')
+assert.deepEqual(newCalls[0].keys, ['title'])
+assert.equal(newCalls[0].options, undefined, 'first read must not request the lower format')
+assert.equal(legacyCalled, 0, 'legacy cache is not consulted when the new API answers')
+
+// New API, lower format fallback: first call misses, second call with
+// acceptLowerFormatVersion: true answers.
+newCalls = []
+const fallbackProjections = {
+  getProjectionsFromCache(headerArg, keys, options) {
+    newCalls.push({ headerArg, keys, options })
+    return options && options.acceptLowerFormatVersion
+      ? { asOfSeq: 5, values: { title: '低格式标题' }, meta: {} }
+      : undefined
+  },
+}
+assert.equal(titleFromCache(fallbackProjections, undefined, parsed.header), '低格式标题')
+assert.equal(newCalls.length, 2, 'the lower format is only read after a miss')
+assert.equal(newCalls[0].options, undefined)
+assert.deepEqual(newCalls[1].options, { acceptLowerFormatVersion: true })
+assert.equal(newCalls[1].headerArg, parsed.header, 'the header object itself must be passed on the fallback too')
+
+// Legacy API only (DSH before 0.2.3-alpha.4): the new service is missing, the
+// old cache answers with the same header contract.
 let seenMeta
 let seenKeys
-const fakeCache = {
+const legacyCache = {
   cachedSnapshot(meta, keys) {
     seenMeta = meta
     seenKeys = keys
-    return { asOfSeq: 7, values: { title: '接手 DshPlugin' } }
+    return { asOfSeq: 7, values: { title: '旧版标题' } }
   },
 }
-assert.equal(titleFromCache(fakeCache, parsed.header), '接手 DshPlugin')
+assert.equal(titleFromCache(undefined, legacyCache, parsed.header), '旧版标题')
 assert.equal(seenMeta, parsed.header, 'the header object itself must be passed')
 assert.equal(Object.hasOwn(seenMeta, 'formatVersion'), false, 'do not rebuild the header')
 assert.equal(seenMeta.version, 4, 'the cache reads header.version')
 assert.deepEqual(seenKeys, ['title'])
+assert.equal(titleFromCache({ getProjectionsFromCache: () => undefined }, legacyCache, parsed.header), '旧版标题', 'a new-API miss falls back to the legacy cache')
+assert.equal(titleFromCache({ getProjectionsFromCache: () => { throw new Error('boom') } }, legacyCache, parsed.header), '旧版标题', 'a new-API failure falls back to the legacy cache')
 
 // Every degradation path yields null instead of throwing.
-assert.equal(titleFromCache(undefined, parsed.header), null)
-assert.equal(titleFromCache({}, parsed.header), null)
-assert.equal(titleFromCache(fakeCache, null), null)
-assert.equal(titleFromCache({ cachedSnapshot: () => undefined }, parsed.header), null)
-assert.equal(titleFromCache({ cachedSnapshot: () => ({ asOfSeq: 1, values: { title: null } }) }, parsed.header), null)
-assert.equal(titleFromCache({ cachedSnapshot: () => ({ asOfSeq: 1, values: { title: '   ' } }) }, parsed.header), null)
-assert.equal(titleFromCache({ cachedSnapshot: () => { throw new Error('boom') } }, parsed.header), null)
+assert.equal(titleFromCache(undefined, undefined, parsed.header), null)
+assert.equal(titleFromCache({}, {}, parsed.header), null)
+assert.equal(titleFromCache(newProjections, legacyCache, null), null)
+assert.equal(titleFromCache({ getProjectionsFromCache: () => undefined }, undefined, parsed.header), null)
+assert.equal(titleFromCache({ getProjectionsFromCache: () => ({ asOfSeq: 1, values: { title: null } }) }, undefined, parsed.header), null)
+assert.equal(titleFromCache({ getProjectionsFromCache: () => ({ asOfSeq: 1, values: { title: '   ' } }) }, undefined, parsed.header), null)
+assert.equal(titleFromCache({ getProjectionsFromCache: () => { throw new Error('boom') } }, undefined, parsed.header), null)
+assert.equal(titleFromCache(undefined, { cachedSnapshot: () => undefined }, parsed.header), null)
+assert.equal(titleFromCache(undefined, { cachedSnapshot: () => ({ asOfSeq: 1, values: { title: '   ' } }) }, parsed.header), null)
+assert.equal(titleFromCache(undefined, { cachedSnapshot: () => { throw new Error('boom') } }, parsed.header), null)
+assert.equal(titleFromCache({ cachedSnapshot: () => ({ asOfSeq: 1, values: { title: '错位对象' } }) }, undefined, parsed.header), null, 'an old-API-only object in the new slot is ignored')
 
 const cleanupDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-session-selftest-cleanup-'))
 try {
@@ -128,4 +184,4 @@ try {
   fs.rmSync(cleanupDir, { recursive: true, force: true })
 }
 
-console.log('selftest: passed (multi-frame, truncation, skippable, summary, jsonl, temp prune, list title)')
+console.log('selftest: passed (multi-frame, truncation, skippable, summary, jsonl, temp prune, dual-path list title)')
